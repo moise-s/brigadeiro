@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "brigadeiro/kitchen.schema.json",
+  "title": "brig kitchen output, contract 1",
+  "description": "A part is null when it failed; its error is in errors. `brig kitchen health|memory|stats` prints one part alone.",
+  "type": "object",
+  "required": ["version", "brig", "at", "errors"],
+  "properties": {
+    "version": {"type": "integer", "enum": [1]},
+    "brig": {"type": "string"},
+    "at": {"type": "string"},
+    "errors": {"type": "object", "additionalProperties": {"type": "string"}},
+    "health": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/health"}]},
+    "memory": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/memory"}]},
+    "stats": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/stats"}]}
+  },
+  "$defs": {
+    "check": {
+      "type": "object",
+      "required": ["id", "name", "points", "max", "status", "value", "hint", "fix"],
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "points": {"type": "integer"},
+        "max": {"type": "integer"},
+        "status": {"enum": ["ok", "warn", "bad"]},
+        "value": {"type": "string"},
+        "hint": {"type": "string"},
+        "fix": {"type": ["object", "null"]}
+      }
+    },
+    "health": {
+      "type": "object",
+      "required": ["checks", "score", "max"],
+      "properties": {
+        "checks": {"type": "array", "items": {"$ref": "#/$defs/check"}},
+        "score": {"type": "integer"},
+        "max": {"type": "integer"}
+      }
+    },
+    "note": {
+      "type": "object",
+      "required": ["title", "path", "scope", "kind", "status", "created", "updated", "review_after", "mtime"],
+      "properties": {"mtime": {"type": "integer"}}
+    },
+    "memory": {
+      "type": "object",
+      "required": ["accepted", "waiting", "oldest_days", "by_kind", "overdue", "overdue_count", "recent", "memory_file"],
+      "properties": {
+        "accepted": {"type": "object", "additionalProperties": {"type": "integer"}},
+        "waiting": {"type": "object", "additionalProperties": {"type": "integer"}},
+        "oldest_days": {"type": "object", "additionalProperties": {"type": "integer"}},
+        "by_kind": {"type": "object", "additionalProperties": {"type": "integer"}},
+        "overdue": {"type": "array", "items": {"$ref": "#/$defs/note"}},
+        "overdue_count": {"type": "object", "additionalProperties": {"type": "integer"}},
+        "recent": {"type": "array", "items": {"$ref": "#/$defs/note"}},
+        "memory_file": {"type": ["object", "null"], "required": ["bytes", "lines", "cap_bytes", "cap_lines", "budget_lines"]}
+      }
+    },
+    "stats": {
+      "type": "object",
+      "required": ["days", "sessions", "shipped", "shipped_weekly", "prs"],
+      "properties": {
+        "days": {"type": "array", "items": {"type": "string"}},
+        "sessions": {
+          "type": "object",
+          "required": ["claude", "codex"],
+          "properties": {
+            "claude": {"type": "array", "items": {"type": "integer"}},
+            "codex": {"type": "array", "items": {"type": "integer"}}
+          }
+        },
+        "shipped": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "integer"}}},
+        "shipped_weekly": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "integer"}}},
+        "prs": {"type": ["object", "null"]}
+      }
+    }
+  }
+}

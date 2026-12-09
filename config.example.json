@@ -1,0 +1,31 @@
+{
+  "notes": "~/Documents/notes",
+  "contexts": {
+    "work": {
+      "roots": ["~/code/work"],
+      "plans": "~/code/work/plans",
+      "memory": "Work/Memory",
+      "tasks": "Work/Tasks",
+      "search": ["Work/Memory", "Work/Projects", "Work/Meetings"]
+    },
+    "personal": {
+      "roots": ["~/code/personal"],
+      "plans": "~/code/personal/plans",
+      "memory": "Personal/Memory",
+      "tasks": "Personal/Tasks",
+      "search": ["Personal/Memory", "Personal/Projects"]
+    }
+  },
+  "memory_file": "~/.claude/projects/<your project>/memory/MEMORY.md",
+  "memory_file_budget_lines": 15,
+  "guard": "~/.claude/hooks/guard.py",
+  "python": "python3",
+  "backup": {"log": "~/Library/Logs/notes-backup.log", "done": "completed and checked at (\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z)"},
+  "offsite_word": "offsite",
+  "home_server": "<ssh host alias>",
+  "watch_repos": "personal",
+  "identity": {"owner": "<personal GitHub owner>/", "not": "<work GitHub login>"},
+  "pr_snapshot": {"dir": "<folder with pr_stats.json and git_stats.json>", "login": "<your login>", "asof": "",
+                  "mine_label": "", "others_label": ""},
+  "cache": "~/.cache/brigadeiro"
+}

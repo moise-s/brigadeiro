@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "brigadeiro/state.schema.json",
+  "title": "A ticket's state.json, contract 1",
+  "description": "Written by brig start, brig state, brig approve and brig prove. Gates are set only by brig approve.",
+  "type": "object",
+  "required": ["version", "ticket", "lane", "stage", "gates", "agents", "updated"],
+  "properties": {
+    "version": {"type": "integer", "enum": [1]},
+    "ticket": {"type": "string"},
+    "title": {"type": "string"},
+    "lane": {"enum": ["ticket", "investigation", "errand"]},
+    "stage": {"enum": ["order-in", "recipe", "cook", "taste", "pass", "served"]},
+    "gates": {
+      "type": "object",
+      "required": ["recipe", "pr", "posts"],
+      "additionalProperties": false,
+      "properties": {
+        "recipe": {"type": ["string", "null"], "description": "when the person approved the recipe"},
+        "pr": {"type": ["string", "null"], "description": "when the person approved opening the PR"},
+        "posts": {"type": ["string", "null"], "description": "when the person approved the posts"}
+      }
+    },
+    "agents": {"type": "array", "items": {"type": "string"}},
+    "waiting": {
+      "type": ["object", "null"],
+      "required": ["on", "why", "since"],
+      "properties": {
+        "on": {"enum": ["you", "ci", "review", "someone", "other"]},
+        "why": {"type": "string"},
+        "since": {"type": "string"}
+      }
+    },
+    "tasting": {
+      "type": ["object", "null"],
+      "required": ["blocks", "head"],
+      "properties": {"blocks": {"type": "integer"}, "head": {"type": "string"}}
+    },
+    "updated": {"type": "string"}
+  }
+}
