@@ -28,6 +28,9 @@ class KitchenTest(TempCase):
         self.write("notes/W/Meetings/Weekly.md", "# Weekly\nwe talked about the work queue\n")
         self.write("mem.md", "".join(f"- line {i}\n" for i in range(20)))
         self.write("backup.log", f"run completed and checked at {STAMP}\n")
+        rules = "# Guardrails (all work)\n\nAlways on.\n\n- Ask before a push.\n- No deploys.\n\n# Other\n\ntext\n"
+        self.write("CLAUDE.md", "@notes.md\n\n" + rules)
+        self.write("AGENTS.md", rules)
         os.makedirs(self.path("code/personal/app"))
         subprocess.run(["git", "init", "-q", self.path("code/personal/app")], check=True)
         self.write("code/personal/app/new.txt", "x")
@@ -42,7 +45,7 @@ class KitchenTest(TempCase):
             "memory_file": self.path("mem.md"),
             "backup": {"log": self.path("backup.log")},
             "home_server": "brig-test-no-such-host",
-            "guard": self.path("no-guard.py"),
+            "guardrails": [self.path("CLAUDE.md"), self.path("AGENTS.md")],
             "cache": self.path("cache"),
             "claude_projects": self.path("none"),
             "codex_sessions": self.path("none"),
@@ -60,11 +63,20 @@ class KitchenTest(TempCase):
         by = {c["id"]: c for c in h["checks"]}
         self.assertEqual(by["backup"]["status"], "ok")
         self.assertEqual(by["server"]["value"], "no ssh entry")
-        self.assertEqual(by["guard"]["value"], "not installed")
+        self.assertEqual(by["guardrails"]["value"], "2 rules, same in 2 files")
         self.assertEqual(by["uncommitted"]["value"], "app 1")
         self.assertEqual(by["identity"]["value"], "not set up")
         self.assertEqual(by["memfile"]["status"], "warn")
         self.assertEqual(h["score"], sum(c["points"] for c in h["checks"]))
+
+    def test_guardrails_that_differ_or_are_missing(self):
+        self.write("AGENTS.md", "# Guardrails (all work)\n\n- Ask before a push.\n")
+        c = kitchen.guardrails_check(self.cfg)
+        self.assertEqual((c["status"], c["points"]), ("warn", 5))
+        self.assertEqual(c["value"], "CLAUDE.md 2, AGENTS.md 1 rules, worded differently")
+        self.write("AGENTS.md", "# Notes\n\n- Ask before a push.\n")
+        c = kitchen.guardrails_check(self.cfg)
+        self.assertEqual((c["status"], c["points"], c["value"]), ("bad", 0, "missing in AGENTS.md"))
 
     def test_a_repo_git_cannot_read_is_not_clean(self):
         with mock.patch.object(kitchen, "git", return_value=(None, "")):

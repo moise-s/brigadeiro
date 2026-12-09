@@ -13,7 +13,7 @@ A ticket moves through **order-in → recipe → cook → taste → pass → ser
 | `brig watch [--id ID] -- <command>` | Runs a command where someone can see it, then prints `[[brig:watch id=ID exit=N]]`. |
 | `brig start T-1 [--lane ticket\|investigation\|errand]` | Opens `<plans>/T-1/` with `state.json` and `recipe.md`. Errands keep no files. |
 | `brig state T-1 [--stage S] [--agent A] [--waiting WHY --on you\|ci\|review]` | Shows or changes a ticket's state. Cooking needs the recipe gate; serving a ticket needs the PR gate. |
-| `brig approve T-1 recipe\|pr\|posts` | Records the person's approval. The guard makes an agent ask first. |
+| `brig approve T-1 recipe\|pr\|posts` | Records the person's approval. An agent runs it only when the person says so in chat. |
 | `brig card T-1` / `brig check [--file card.md]` | Starts a card from the template / checks every served ticket's card and `DELIVERIES.md`. |
 | `brig kitchen [health\|memory\|stats]` | The Kitchen's JSON. With no part: all three, plus `version`, `at` and an error per part. |
 | `brig search WORDS [--scope NAME]` | Keyword search over the notes folders the config lists. |
@@ -35,19 +35,19 @@ Everything personal lives outside the repo, in `~/.config/brigadeiro/config.json
 
 - `contexts`: each context (for example `work` and `personal`) has the folders it covers (`roots`), its plans repo (`plans`), and its notes folders (`memory`, `tasks`, `search`).
 - `notes`: the root folder of the notes.
-- The health checks: `memory_file`, `guard`, `backup`, `home_server`, `identity`, `watch_repos`.
+- The health checks: `memory_file`, `guardrails`, `backup`, `home_server`, `identity`, `watch_repos`.
 
 A check with nothing configured says "not set up" rather than failing.
 
-## The guard
+## The rules
 
-`brig` works with a PreToolUse guard hook that agents can't talk their way past:
+`brig` enforces nothing by itself. The rules live in the agents' instruction files (such as `CLAUDE.md` and `AGENTS.md`), and the skill repeats the ones a ticket touches:
 
-- It refuses hand edits to `tasting.md`, and to a ticket's `state.json`.
-- It makes an agent ask before `brig approve`.
-- It stops commits, pushes, merges and production access unless the person says yes.
+- An agent never writes `tasting.md` or a ticket's `state.json` by hand. `brig verify` fails on an edited, moved or cut block.
+- An agent runs `brig approve` only when the person says so in chat.
+- Commits, pushes, merges and production access wait for the person's go.
 
-The seals catch mistakes and casual edits, not a determined forger. The fresh-session review in the pass reads the evidence.
+The `guardrails` health check reads the `# Guardrails` section of each file it lists and warns when they differ, so every agent follows the same rules. The seals catch mistakes and casual edits, not a determined forger. The fresh-session review in the pass reads the evidence.
 
 ## Working on it
 

@@ -6,7 +6,7 @@ state.json (contract version 1):
    "gates": {"recipe": null, "pr": null, "posts": null},   # null, or when the person approved
    "agents": [], "waiting": null | {"on": "", "why": "", "since": ""},
    "tasting": null | {"blocks": 0, "head": ""}, "updated": ""}
-Gates are set only by `brig approve`; the guard refuses hand edits to this file.
+Gates are set only by `brig approve`, which an agent runs only on the person's go in chat.
 """
 import datetime
 import json
@@ -125,7 +125,7 @@ def add_agent(state, agent):
 
 
 def approve(plans, ticket, gate):
-    """Record the person's approval of a gate. The guard makes an agent ask before running this."""
+    """Record the person's approval of a gate. An agent runs this only on the person's go in chat."""
     if gate not in GATES:
         raise BrigError(f"the gate is one of {', '.join(GATES)}")
     path, state = load(plans, ticket)

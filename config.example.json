@@ -18,7 +18,7 @@
   },
   "memory_file": "~/.claude/projects/<your project>/memory/MEMORY.md",
   "memory_file_budget_lines": 15,
-  "guard": "~/.claude/hooks/guard.py",
+  "guardrails": ["~/.claude/CLAUDE.md", "~/.codex/AGENTS.md"],
   "python": "python3",
   "backup": {"log": "~/Library/Logs/notes-backup.log", "done": "completed and checked at (\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z)"},
   "offsite_word": "offsite",

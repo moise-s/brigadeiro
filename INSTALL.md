@@ -44,4 +44,4 @@ Undo: the repos are plain folders.
 
 - `brig --version` prints the version and `contract 1`.
 - `brig prove -- true` in a scratch folder writes a `tasting.md` that `brig verify .` accepts.
-- An agent asked to edit that `tasting.md` by hand is refused by the guard.
+- Edit that `tasting.md` by hand and `brig verify .` fails.

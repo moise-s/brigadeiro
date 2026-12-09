@@ -31,13 +31,13 @@ Write at most 5 "Known constraints" into the recipe, each with its link. Do this
 - the check commands
 - what is out of scope
 
-Then stop: the person approves or cuts the recipe. A tiny ticket gets a 10-line recipe. Their approval is `brig approve <ticket> recipe`: run it only when they say so, and the guard asks them first.
+Then stop: the person approves or cuts the recipe. A tiny ticket gets a 10-line recipe. Their approval is `brig approve <ticket> recipe`: run it only when they say so in chat.
 
 ## 3. Cook and taste
 Build the smallest change that meets the recipe. Delete what the change makes dead.
-- Run every check as `brig prove --file <ticket folder> -- <command>`. Never write `tasting.md` by hand: the guard refuses it.
+- Run every check as `brig prove --file <ticket folder> -- <command>`. Never write `tasting.md` by hand; `brig verify` catches it.
 - Keep the stage current with `brig state <ticket> --stage cook` or `--stage taste`, and mark waits with `--waiting "<why>" --on you|ci|review`.
-- Hooks stop commit, push, merge and production access. Don't work around them.
+- Commit, push, merge and production access wait for the person's go in chat; once they give it, run the command yourself.
 - A long command the person should see runs as `brig watch --id <id> -- <command>`.
 
 ## 4. The pass

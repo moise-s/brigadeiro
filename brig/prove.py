@@ -4,8 +4,8 @@ Each block holds the command, its exit code, the time, the last lines of output 
 those and of the previous block's seal. Editing, moving or deleting a block breaks every seal from there
 on. When the folder has a state.json, the last seal is kept there too, so removing the last blocks shows.
 
-Seals catch mistakes and casual edits, not a forger with a hash function: the guard refuses hand edits to
-tasting.md, and the fresh-session review reads the evidence.
+Seals catch mistakes and casual edits, not a forger with a hash function: agents never edit tasting.md
+by hand, and the fresh-session review reads the evidence.
 """
 import collections
 import datetime
@@ -58,7 +58,7 @@ def tasting_path(target):
     if os.path.isdir(path):
         path = os.path.join(path, NAME)
     if os.path.basename(path) != NAME:
-        raise BrigError(f"evidence goes in a file named {NAME}, which the guard protects; not in {os.path.basename(path)}")
+        raise BrigError(f"evidence goes in a file named {NAME}, not in {os.path.basename(path)}")
     return path
 
 

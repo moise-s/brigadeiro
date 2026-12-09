@@ -223,18 +223,34 @@ def overdue_check(mem):
                  f"{n} notes", "Time-sensitive memory that may no longer be true.", {"kind": "review"})
 
 
-def guard_check(cfg):
-    guard = expand(cfg.get("guard") or "")
-    if not guard:
-        return not_set("guard", "Guard hook", 10, "guard")
-    if not os.path.isfile(guard):
-        return check("guard", "Guard hook", 0, 10, "bad", "not installed", "Until it's installed, the rules are prose.",
-                     {"kind": "start", "what": "guard"})
-    code, out = run([cfg.get("python") or sys.executable, "-I", guard, "--test"], timeout=30)
-    if code == 0:
-        return check("guard", "Guard hook", 10, 10, "ok", (out.strip().splitlines() or ["passing"])[-1],
-                     "Asks before every write; refuses Terraform.")
-    return check("guard", "Guard hook", 0, 10, "bad", "self-test failing", "Run its --test.", {"kind": "start", "what": "guard"})
+def guardrails_section(path):
+    """The '# Guardrails' section of an instruction file, heading included; None when it has none."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    except OSError:
+        return None
+    m = re.search(r"^# Guardrails\b.*?(?=^# |\Z)", text, re.S | re.M)
+    return m.group(0).strip() if m else None
+
+
+def guardrails_check(cfg):
+    files = [expand(p) for p in cfg.get("guardrails") or []]
+    if not files:
+        return not_set("guardrails", "Guardrails", 10, "guardrails")
+    sections = {f: guardrails_section(f) for f in files}
+    missing = [os.path.basename(f) for f, s in sections.items() if not s]
+    fix = {"kind": "start", "what": "guardrails"}
+    if missing:
+        return check("guardrails", "Guardrails", 0, 10, "bad", "missing in " + ", ".join(missing),
+                     "An agent whose file has no Guardrails section works without the rules.", fix)
+    rules = [sum(1 for line in s.splitlines() if line.startswith("- ")) for s in sections.values()]
+    if len(set(sections.values())) == 1:
+        return check("guardrails", "Guardrails", 10, 10, "ok", f"{rules[0]} rules, same in {len(rules)} files",
+                     "Every agent reads the same rules.")
+    return check("guardrails", "Guardrails", 5, 10, "warn",
+                 ", ".join(f"{os.path.basename(f)} {n}" for f, n in zip(sections, rules)) + " rules, worded differently",
+                 "The files differ, so agents follow different rules.", fix)
 
 
 def uncommitted_check(cfg):
@@ -297,7 +313,7 @@ def health(cfg, mem=None, now=None):
     now = now or time.time()
     mem = mem or memory(cfg, now)
     checks = [backup_check(cfg, now), offsite_check(cfg), server_check(cfg), memory_file_check(mem), inbox_check(mem),
-              overdue_check(mem), guard_check(cfg), uncommitted_check(cfg), disk_check(), identity_check(cfg)]
+              overdue_check(mem), guardrails_check(cfg), uncommitted_check(cfg), disk_check(), identity_check(cfg)]
     return {"checks": checks, "score": sum(c["points"] for c in checks), "max": sum(c["max"] for c in checks)}
 
 
