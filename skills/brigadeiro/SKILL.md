@@ -12,6 +12,13 @@ Pick the lane first and say which:
 
 `brig where` names the plans repo for the folder you're in. Never mix contexts. Started anywhere else: ask which plans repo.
 
+## Replies while you work
+Short and useful, so the person can follow without rereading:
+- Start with where things stand: "cook 2/3: <what's done>. Next: <next step>."
+- Report an error as where it happened, its cause, and the fix.
+- After three failed fixes for the same problem, stop and ask.
+- Before sending, cut anything the person doesn't need in order to decide or act.
+
 ## 1. Mise en place, before any plan
 Start from whatever arrived: a ticket key, a chat thread, alert text or an earlier session's hand-off. Read only.
 1. **Ticket, one step out:** the issue, its comments, linked issues, the epic and sibling tickets, and the pages it links. No ticket yet: draft one in the recipe; never create it.
