@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" role="img" aria-label="brigadeiro: one route for every ticket, proof for every check">
+  <defs>
+    <radialGradient id="ball" cx="38%" cy="32%" r="70%">
+      <stop offset="0" stop-color="#6b4330"/>
+      <stop offset="1" stop-color="#24150e"/>
+    </radialGradient>
+    <linearGradient id="cup" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff8a4c"/>
+      <stop offset="1" stop-color="#c9410e"/>
+    </linearGradient>
+    <rect id="s" x="-7" y="-2.5" width="14" height="5" rx="2.5"/>
+  </defs>
+  <rect width="1200" height="300" rx="28" fill="#2b1a11"/>
+  <ellipse cx="210" cy="262" rx="92" ry="10" fill="#000" opacity=".25"/>
+  <path d="M118,176 L302,176 L278,258 L142,258 Z" fill="url(#cup)"/>
+  <g stroke="#2b1a11" stroke-opacity=".35" stroke-width="3">
+    <line x1="141" y1="180" x2="156" y2="256"/><line x1="164" y1="180" x2="174" y2="256"/><line x1="187" y1="180" x2="192" y2="256"/><line x1="210" y1="180" x2="210" y2="256"/><line x1="233" y1="180" x2="228" y2="256"/><line x1="256" y1="180" x2="246" y2="256"/><line x1="279" y1="180" x2="264" y2="256"/>
+  </g>
+  <circle cx="210" cy="136" r="78" fill="url(#ball)"/>
+  <g fill="#8a5a3b">
+    <use href="#s" transform="translate(168 96) rotate(30)"/><use href="#s" transform="translate(196 78) rotate(-20)"/><use href="#s" transform="translate(228 84) rotate(60)"/><use href="#s" transform="translate(252 108) rotate(-45)"/><use href="#s" transform="translate(150 128) rotate(80)"/><use href="#s" transform="translate(182 120) rotate(-60)"/><use href="#s" transform="translate(214 112) rotate(15)"/><use href="#s" transform="translate(244 140) rotate(70)"/><use href="#s" transform="translate(170 158) rotate(-10)"/><use href="#s" transform="translate(202 150) rotate(45)"/><use href="#s" transform="translate(232 170) rotate(-35)"/><use href="#s" transform="translate(268 150) rotate(20)"/><use href="#s" transform="translate(154 184) rotate(55)"/><use href="#s" transform="translate(190 188) rotate(-70)"/><use href="#s" transform="translate(222 196) rotate(10)"/><use href="#s" transform="translate(254 182) rotate(-50)"/>
+  </g>
+  <g fill="#d39b72">
+    <use href="#s" transform="translate(184 100) rotate(75)"/><use href="#s" transform="translate(238 124) rotate(-15)"/><use href="#s" transform="translate(198 134) rotate(35)"/><use href="#s" transform="translate(166 142) rotate(-40)"/><use href="#s" transform="translate(220 160) rotate(85)"/><use href="#s" transform="translate(186 174) rotate(5)"/><use href="#s" transform="translate(250 162) rotate(40)"/>
+  </g>
+  <ellipse cx="180" cy="92" rx="24" ry="13" fill="#fff" opacity=".12" transform="rotate(-25 180 92)"/>
+  <g font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="360" y="142" font-size="92" font-weight="800" fill="#f7efe8" letter-spacing="-2">brigadeiro</text>
+    <text x="364" y="194" font-size="30" fill="#d9c4b4">A kitchen-style workflow for coding agents</text>
+    <text x="364" y="240" font-size="24" font-weight="700" fill="#ff8a4c">One route for every ticket. Proof for every check.</text>
+  </g>
+</svg>

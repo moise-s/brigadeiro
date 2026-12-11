@@ -7,7 +7,8 @@ test:
 	@for p in $(PYTHONS); do echo "== $$p"; $$p -I -m unittest discover -s tests -t . || exit 1; done
 
 privacy:
-	$(PY) -I bin/brig privacy .
+	@if [ -f "$$HOME/.config/brigadeiro/private-words.txt" ]; then $(PY) -I bin/brig privacy .; \
+	else echo "privacy: no word list at ~/.config/brigadeiro/private-words.txt, skipped"; fi
 
 build:
 	rm -rf build/app dist/brig

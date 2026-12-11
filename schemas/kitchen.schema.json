@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "brigadeiro/kitchen.schema.json",
   "title": "brig kitchen output, contract 1",
-  "description": "A part is null when it failed; its error is in errors. `brig kitchen health|memory|stats` prints one part alone.",
+  "description": "A part is null when it failed; its error is in errors. An error in your kitchen_extras file is in errors too, under extra_checks or extra_stats, and leaves the part in place. `brig kitchen health|memory|stats` prints one part alone.",
   "type": "object",
   "required": ["version", "brig", "at", "errors"],
   "properties": {
@@ -31,6 +31,7 @@
     },
     "health": {
       "type": "object",
+      "description": "The checks your kitchen_extras file adds come first.",
       "required": ["checks", "score", "max"],
       "properties": {
         "checks": {"type": "array", "items": {"$ref": "#/$defs/check"}},
@@ -59,7 +60,8 @@
     },
     "stats": {
       "type": "object",
-      "required": ["days", "sessions", "shipped", "shipped_weekly", "prs"],
+      "description": "Your kitchen_extras file may add more keys.",
+      "required": ["days", "sessions", "shipped", "shipped_weekly"],
       "properties": {
         "days": {"type": "array", "items": {"type": "string"}},
         "sessions": {
@@ -71,8 +73,7 @@
           }
         },
         "shipped": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "integer"}}},
-        "shipped_weekly": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "integer"}}},
-        "prs": {"type": ["object", "null"]}
+        "shipped_weekly": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "integer"}}}
       }
     }
   }

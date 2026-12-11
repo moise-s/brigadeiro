@@ -19,6 +19,12 @@ Short and useful, so the person can follow without rereading:
 - After three failed fixes for the same problem, stop and ask.
 - Before sending, cut anything the person doesn't need in order to decide or act.
 
+## Work in parallel
+When you can start subagents, use them for work that doesn't depend on itself:
+- **Mise en place:** one subagent per source (ticket, chat, notes, team docs, code history), each returning a short summary with links.
+- **Cook:** split the change into parts that touch different files, named in the recipe; each part proves its own checks with `brig prove`.
+- Keep two parts off the same files, and keep the gates: subagents never approve, commit, push or post. You merge their results and answer the person.
+
 ## 1. Mise en place, before any plan
 Start from whatever arrived: a ticket key, a chat thread, alert text or an earlier session's hand-off. Read only.
 1. **Ticket, one step out:** the issue, its comments, linked issues, the epic and sibling tickets, and the pages it links. No ticket yet: draft one in the recipe; never create it.
@@ -40,6 +46,8 @@ Write at most 5 "Known constraints" into the recipe, each with its link. Do this
 
 Then stop: the person approves or cuts the recipe. A tiny ticket gets a 10-line recipe. Their approval is `brig approve <ticket> recipe`: run it only when they say so in chat.
 
+A big ticket (more than one service, a migration, or several acceptance criteria) also gets its recipe as a visual plan page when the visual-explainer skill is installed. The go still comes in chat.
+
 ## 3. Cook and taste
 Build the smallest change that meets the recipe. Delete what the change makes dead.
 - Run every check as `brig prove --file <ticket folder> -- <command>`. Never write `tasting.md` by hand; `brig verify` catches it.
@@ -50,10 +58,12 @@ Build the smallest change that meets the recipe. Delete what the change makes de
 ## 4. The pass
 Run `brig verify <ticket folder>`, then ask the person to start a fresh session, ideally on another model, to review the change against the recipe and `tasting.md`. They read the review, the diff and the tasting, then say whether to commit and open the PR. Draft the PR body in their format. The PR gate is `brig approve <ticket> pr`, on their word.
 
+Before that review, when they are installed: run the ponytail-review skill on the diff and put its findings in the hand-over, and for a big diff add visual-explainer's diff review page.
+
 ## 5. Serve
 When it's released:
 1. Confirm the PRs are merged (read-only).
-2. `brig card <ticket>` starts `card.md`. Every fact needs a source in the folder or a PR; otherwise write "unknown".
+2. `brig card <ticket>` starts `card.md`. Every fact needs a source in the folder or a PR; otherwise write "unknown". When the change alters an architecture or a flow and the archify skill is installed, update the repo's diagram (its source and SVG in the docs) and link it from the card.
 3. Add one line to `DELIVERIES.md`, set `--stage served`, and run `brig check`.
 4. Draft the hand-over comment (a headline, one table or at most 5 bullets, one line on what it means) and a 3-line "Delivered" block for the person's notes.
 

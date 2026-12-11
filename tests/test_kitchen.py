@@ -10,7 +10,18 @@ from tests.helpers import TempCase, brig, load_schema, schema_errors
 NOW = time.time()
 OLD_DAY = time.strftime("%Y-%m-%d", time.localtime(NOW - 40 * 86400))
 TODAY = time.strftime("%Y-%m-%d", time.localtime(NOW))
-STAMP = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - 3600))
+BUILT_IN = ["memfile", "inbox", "overdue", "guardrails", "uncommitted", "disk", "identity"]
+STATS_KEYS = ["days", "sessions", "shipped", "shipped_weekly"]
+EXTRAS = """from brig.kitchen import check
+
+
+def extra_checks(cfg, now):
+    return [check("lamp", "Desk lamp", 3, 5, "warn", "dim", "Made up for the tests.")]
+
+
+def extra_stats(cfg):
+    return {"cups": 2}
+"""
 
 
 def note(kind="memory", status="active", review="", extra=""):
@@ -27,7 +38,6 @@ class KitchenTest(TempCase):
         self.write("notes/W/Tasks/T-1 import.md", f"---\ntype: task\ncompleted: {TODAY}\n---\nT-1 shipped\n")
         self.write("notes/W/Meetings/Weekly.md", "# Weekly\nwe talked about the work queue\n")
         self.write("mem.md", "".join(f"- line {i}\n" for i in range(20)))
-        self.write("backup.log", f"run completed and checked at {STAMP}\n")
         rules = "# Guardrails (all work)\n\nAlways on.\n\n- Ask before a push.\n- No deploys.\n\n# Other\n\ntext\n"
         self.write("CLAUDE.md", "@notes.md\n\n" + rules)
         self.write("AGENTS.md", rules)
@@ -43,9 +53,8 @@ class KitchenTest(TempCase):
                              "search": ["P/Memory"]},
             },
             "memory_file": self.path("mem.md"),
-            "backup": {"log": self.path("backup.log")},
-            "home_server": "brig-test-no-such-host",
             "guardrails": [self.path("CLAUDE.md"), self.path("AGENTS.md")],
+            "kitchen_extras": self.path("no-extras.py"),  # never the real ~/.config/brigadeiro/kitchen_extras.py
             "cache": self.path("cache"),
             "claude_projects": self.path("none"),
             "codex_sessions": self.path("none"),
@@ -61,8 +70,7 @@ class KitchenTest(TempCase):
     def test_health(self):
         h = kitchen.health(self.cfg, now=NOW)
         by = {c["id"]: c for c in h["checks"]}
-        self.assertEqual(by["backup"]["status"], "ok")
-        self.assertEqual(by["server"]["value"], "no ssh entry")
+        self.assertEqual(list(by), BUILT_IN)
         self.assertEqual(by["guardrails"]["value"], "2 rules, same in 2 files")
         self.assertEqual(by["uncommitted"]["value"], "app 1")
         self.assertEqual(by["identity"]["value"], "not set up")
@@ -89,7 +97,7 @@ class KitchenTest(TempCase):
         self.assertEqual(len(s["days"]), 14)
         self.assertEqual(s["shipped"]["work"][-1], 1)
         self.assertEqual(sum(s["sessions"]["claude"]), 0)
-        self.assertIsNone(s["prs"])
+        self.assertEqual(list(s), STATS_KEYS)
 
     def test_search_keeps_every_word(self):
         r = kitchen.search(self.cfg, "work queue", "work")
@@ -110,6 +118,66 @@ class KitchenTest(TempCase):
         self.assertEqual(out["errors"], {"stats": "OSError: disk gone"})
         self.assertIsNotNone(out["health"])
         self.assertEqual(schema_errors(out, load_schema("kitchen.schema.json")), [])
+
+    def test_an_extras_file_adds_checks_first_and_stats(self):
+        base = kitchen.health(self.cfg, now=NOW)
+        self.cfg["kitchen_extras"] = self.write("extras.py", EXTRAS)
+        h = kitchen.health(self.cfg, now=NOW)
+        self.assertEqual([c["id"] for c in h["checks"]], ["lamp"] + BUILT_IN)
+        self.assertEqual((h["score"], h["max"]), (base["score"] + 3, base["max"] + 5))
+        self.assertEqual(kitchen.stats(self.cfg, NOW)["cups"], 2)
+        out = kitchen.kitchen(self.cfg, now=NOW)
+        self.assertEqual(out["errors"], {})
+        self.assertEqual(schema_errors(out, load_schema("kitchen.schema.json")), [])
+        r = brig("kitchen", "--compact", config=self.write("config.json", json.dumps(self.cfg)))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = json.loads(r.stdout)
+        self.assertEqual((out["health"]["checks"][0]["id"], out["stats"]["cups"]), ("lamp", 2))
+
+    def test_a_broken_extras_file_is_an_error_not_a_crash(self):
+        cases = [
+            ("def extra_checks(cfg, now):\n    return [\n", None),  # a syntax error: both functions fail
+            ("def extra_checks(cfg, now):\n    raise ValueError('no lamp')\n\n"
+             "def extra_stats(cfg):\n    raise SystemExit(3)\n",
+             {"extra_checks": "ValueError: no lamp", "extra_stats": "SystemExit: 3"}),
+            ("def extra_checks(cfg, now):\n    return [{'id': 'lamp'}]\n\n"
+             "def extra_stats(cfg):\n    return ['cups']\n",
+             {"extra_checks": "TypeError: extra_checks must return a list of check() dicts",
+              "extra_stats": "TypeError: extra_stats must return a dict"}),
+        ]
+        for i, (source, errors) in enumerate(cases):
+            self.cfg["kitchen_extras"] = self.write(f"broken{i}.py", source)
+            out = kitchen.kitchen(self.cfg, now=NOW)
+            if errors:
+                self.assertEqual(out["errors"], errors)
+            else:
+                self.assertEqual(sorted(out["errors"]), ["extra_checks", "extra_stats"])
+                self.assertTrue(out["errors"]["extra_checks"].startswith("SyntaxError: "))
+            self.assertEqual([c["id"] for c in out["health"]["checks"]], BUILT_IN)
+            self.assertEqual(list(out["stats"]), STATS_KEYS)
+            self.assertEqual(schema_errors(out, load_schema("kitchen.schema.json")), [])
+        self.cfg["kitchen_extras"] = self.write("noisy.py", "print('hello from extras')\n\n"
+                                                "def extra_checks(cfg, now):\n    raise ValueError('no lamp')\n")
+        cfg = self.write("config.json", json.dumps(self.cfg))
+        r = brig("kitchen", "health", "--compact", config=cfg)  # one part alone: the error goes to stderr
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual([c["id"] for c in json.loads(r.stdout)["checks"]], BUILT_IN)
+        self.assertIn("brig: kitchen_extras: extra_checks: ValueError: no lamp", r.stderr)
+        self.assertIn("hello from extras", r.stderr)
+        r = brig("kitchen", "--compact", config=cfg)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout)["errors"], {"extra_checks": "ValueError: no lamp"})
+
+    def test_a_missing_extras_file_is_fine(self):
+        out = kitchen.kitchen(self.cfg, now=NOW)  # the config names a file that doesn't exist
+        self.assertEqual(out["errors"], {})
+        self.assertEqual([c["id"] for c in out["health"]["checks"]], BUILT_IN)
+        self.assertEqual(list(out["stats"]), STATS_KEYS)
+        cfg = {k: v for k, v in self.cfg.items() if k != "kitchen_extras"}
+        with mock.patch.dict(os.environ, {"HOME": self.tmp}):  # the default path, in a made-up home
+            self.assertEqual([c["id"] for c in kitchen.health(cfg, now=NOW)["checks"]], BUILT_IN)
+            self.write(".config/brigadeiro/kitchen_extras.py", EXTRAS)
+            self.assertEqual(kitchen.health(cfg, now=NOW)["checks"][0]["id"], "lamp")
 
     def test_frames_survive_wrapping_and_pick_the_newest(self):
         obj = {"note": "ação ✓", "n": list(range(50))}

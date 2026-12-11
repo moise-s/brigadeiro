@@ -2,10 +2,12 @@
 
 Each step is separate and can be undone. None of them happens until the person says so.
 
+You need Python 3.9 or newer and git.
+
 ## 1. Settings
 
 1. Copy `config.example.json` to `~/.config/brigadeiro/config.json` and fill in the real folders.
-2. Write the private word list at `~/.config/brigadeiro/private-words.txt`, one word per line (`re:` for a pattern).
+2. Optional: write a private word list at `~/.config/brigadeiro/private-words.txt`, one word per line (`re:` for a pattern). `brig privacy` checks folders against it, and `make check` skips that scan while it doesn't exist.
 3. Check it: `bin/brig where` from a repo folder names its context; `bin/brig kitchen --compact` prints no errors.
 
 Undo: delete `~/.config/brigadeiro/`.
@@ -37,7 +39,7 @@ Undo: the repos are plain folders.
 
 ## 5. Front ends
 
-- **Kitchen panel:** call `brig kitchen --compact` where the panel called its own script. The output's shapes are the same, with `version`, `at` and `errors` added at the top.
+- **Kitchen panel:** run `brig kitchen --compact` and read one JSON object (`schemas/kitchen.schema.json`). Your own extra checks go in the file `kitchen_extras` names.
 - **Watches:** wrap a command as `brig watch --id <id> -- <command>` and wait for its end line.
 
 ## Checks after installing

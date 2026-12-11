@@ -1,27 +1,28 @@
 """The Kitchen's data: health, memory, stats and search, as JSON. Read-only.
 
-The shapes are the ones Herdr's Kitchen panels read. `brig kitchen` combines them with the contract
-version, the time and an error per part, so one failing part never hides the others. Every path and name
-comes from the config (see config.example.json); a check with nothing configured says so.
+The shapes are the ones Kitchen panels read (schemas/kitchen.schema.json). `brig kitchen` combines them
+with the contract version, the time and an error per part, so one failing part never hides the others.
+Every path and name comes from the config (see config.example.json); a check with nothing configured says
+so. Checks and stats about your own setup go in a Python file outside the repo: see load_extras.
 """
 import base64
+import contextlib
 import datetime as dt
 import hashlib
+import importlib.util
 import json
 import os
 import re
 import select
 import shutil
-import statistics
 import subprocess
 import sys
 import time
 
 from . import CONTRACT, __version__
-from .config import HOME, contexts, expand
+from .config import contexts, expand
 
 TICKET = re.compile(r"\b[A-Z][A-Z0-9]+-\d+\b")
-DONE_DEFAULT = r"completed and checked at (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)"
 
 
 def front_matter(path, limit=8000):
@@ -131,6 +132,59 @@ def memory(cfg, now=None):
     }
 
 
+# ---------- your own extras ----------
+
+EXTRAS = "~/.config/brigadeiro/kitchen_extras.py"
+CHECK_KEYS = ("id", "name", "points", "max", "status", "value", "hint", "fix")
+SHAPES = {  # what each extras function must return
+    "extra_checks": ("a list of check() dicts", lambda v: isinstance(v, list) and all(
+        isinstance(c, dict) and set(CHECK_KEYS) <= set(c) and isinstance(c["points"], int)
+        and isinstance(c["max"], int) for c in v)),
+    "extra_stats": ("a dict", lambda v: isinstance(v, dict)),
+}
+
+
+def load_extras(cfg):
+    """The module in the Python file the config's kitchen_extras names (default EXTRAS), or None when there
+    is no such file. It keeps checks and stats about your own setup out of this repo, and may define:
+
+    - extra_checks(cfg, now): a list of check() dicts, shown first in health and counted in its score;
+    - extra_stats(cfg): a dict merged into stats.
+
+    brig is importable from it, for example `from brig.kitchen import check, not_set, run`.
+    """
+    path = expand(cfg.get("kitchen_extras") or EXTRAS)
+    if not os.path.isfile(path):
+        return None
+    spec = importlib.util.spec_from_file_location("kitchen_extras", path)
+    if spec is None:
+        raise ImportError(f"{path} is not a Python file")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def extra(cfg, name, args, errors=None):
+    """What the extras function `name` returns, or None when the file or the function doesn't exist.
+    An error loading the file, running the function or in what it returns goes into errors[name]
+    (to stderr when errors is None), so your own file never breaks the Kitchen. Anything the file prints
+    goes to stderr, so the JSON on stdout stays whole."""
+    what, valid = SHAPES[name]
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            fn = getattr(load_extras(cfg), name, None)
+            value = fn(*args) if fn else None
+        if fn and not valid(value):
+            raise TypeError(f"{name} must return {what}")
+        return value
+    except (Exception, SystemExit) as e:  # your own file must not break the Kitchen
+        if errors is None:
+            print(f"brig: kitchen_extras: {name}: {type(e).__name__}: {e}", file=sys.stderr)
+        else:
+            errors[name] = f"{type(e).__name__}: {e}"
+        return None
+
+
 # ---------- health ----------
 
 def check(cid, name, points, maxp, status, value, hint, fix=None):
@@ -140,57 +194,6 @@ def check(cid, name, points, maxp, status, value, hint, fix=None):
 
 def not_set(cid, name, maxp, key):
     return check(cid, name, 0, maxp, "warn", "not set up", f"Set {key} in the brig config to check this.")
-
-
-def backup_check(cfg, now):
-    b = cfg.get("backup") or {}
-    log = expand(b.get("log") or "")
-    if not log:
-        return not_set("backup", "Nightly backup", 15, "backup.log")
-    try:
-        with open(log, "rb") as fh:
-            fh.seek(max(0, os.path.getsize(log) - 65536))
-            tail = fh.read().decode("utf-8", "replace")
-    except OSError:
-        return check("backup", "Nightly backup", 0, 15, "bad", "no log found", "The backup log is missing.")
-    stamps = re.findall(b.get("done") or DONE_DEFAULT, tail)
-    if not stamps:
-        return check("backup", "Nightly backup", 0, 15, "bad", "no completed run in the log",
-                     "The last runs didn't finish.", {"kind": "backup"})
-    at = dt.datetime.strptime(stamps[-1], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc).timestamp()
-    hours = (now - at) / 3600
-    label = f"checked {round(hours)} h ago" if hours < 48 else f"checked {round(hours / 24)} days ago"
-    if hours <= 30:
-        return check("backup", "Nightly backup", 15, 15, "ok", label, "Encrypted backup to the home server, checked.")
-    return check("backup", "Nightly backup", 7 if hours <= 72 else 0, 15, "warn" if hours <= 72 else "bad", label,
-                 "The home server may be off, or the job failed: see its error log.", {"kind": "backup"})
-
-
-def offsite_check(cfg):
-    word = (cfg.get("offsite_word") or "offsite").lower()
-    agents = os.path.join(HOME, "Library/LaunchAgents")
-    found = [f for f in (os.listdir(agents) if os.path.isdir(agents) else []) if word in f.lower()]
-    if found:
-        return check("offsite", "Copy outside the house", 15, 15, "ok", found[0], "A second encrypted backup leaves the house.")
-    return check("offsite", "Copy outside the house", 0, 15, "bad", "none",
-                 "Every copy of the notes, plans and agent memory is in one house.", {"kind": "start", "what": "offsite"})
-
-
-def server_check(cfg):
-    alias = cfg.get("home_server")
-    if not alias:
-        return not_set("server", "Home server", 10, "home_server")
-    code, out = run(["ssh", "-G", alias], timeout=4)
-    host = next((line.split(None, 1)[1].strip() for line in out.splitlines()
-                 if line.lower().startswith("hostname ")), None)
-    if code != 0 or not host or host.lower() == alias.lower():
-        # ssh -G prints the alias itself as the host name when ~/.ssh/config has no entry for it
-        return check("server", "Home server", 0, 10, "warn", "no ssh entry", f"No {alias} entry in ~/.ssh/config.")
-    code, _ = run(["/usr/bin/nc", "-z", "-G", "3", host, "22"], timeout=5)
-    if code == 0:
-        return check("server", "Home server", 10, 10, "ok", "reachable", "The notes copy and backups are up.")
-    return check("server", "Home server", 0, 10, "bad", "unreachable",
-                 "Backups and home apps stop while it's down; work goes on.", {"kind": "homelab"})
 
 
 def memory_file_check(mem):
@@ -309,11 +312,13 @@ def identity_check(cfg):
                  {"kind": "start", "what": "identity"})
 
 
-def health(cfg, mem=None, now=None):
+def health(cfg, mem=None, now=None, errors=None):
+    """Every check and the score. Your extras file's checks come first (see load_extras)."""
     now = now or time.time()
     mem = mem or memory(cfg, now)
-    checks = [backup_check(cfg, now), offsite_check(cfg), server_check(cfg), memory_file_check(mem), inbox_check(mem),
-              overdue_check(mem), guardrails_check(cfg), uncommitted_check(cfg), disk_check(), identity_check(cfg)]
+    checks = (extra(cfg, "extra_checks", (cfg, now), errors) or []) + [
+        memory_file_check(mem), inbox_check(mem), overdue_check(mem), guardrails_check(cfg), uncommitted_check(cfg),
+        disk_check(), identity_check(cfg)]
     return {"checks": checks, "score": sum(c["points"] for c in checks), "max": sum(c["max"] for c in checks)}
 
 
@@ -403,37 +408,8 @@ def sessions(cfg, now):
     return out
 
 
-def pr_snapshot(cfg):
-    snap = cfg.get("pr_snapshot") or {}
-    folder, login = expand(snap.get("dir") or ""), snap.get("login")
-    if not folder or not login:
-        return None
-    try:
-        with open(os.path.join(folder, "pr_stats.json"), encoding="utf-8") as fh:
-            rows = json.load(fh)["rows"]
-        with open(os.path.join(folder, "git_stats.json"), encoding="utf-8") as fh:
-            git_rows = {r["label"]: r for r in json.load(fh)["rows"]}
-    except (OSError, ValueError, KeyError):
-        return None
-    mine = [r for r in rows if r.get("author") == login]
-    others = [r for r in rows if r.get("author") != login]
-    if not mine or not others:
-        return None
-
-    def non_test(r):
-        return max(0, r.get("add", 0) - (r.get("comp") or {}).get("test:total", 0))
-    return {
-        "asof": snap.get("asof", ""), "prs": len(mine),
-        "median_added": round(statistics.median(r.get("add", 0) for r in mine)),
-        "median_added_others": round(statistics.median(r.get("add", 0) for r in others)),
-        "median_non_test": round(statistics.median(non_test(r) for r in mine)),
-        "median_non_test_others": round(statistics.median(non_test(r) for r in others)),
-        "test_share": round(git_rows.get(snap.get("mine_label", ""), {}).get("test_pct", 0)),
-        "test_share_others": round(git_rows.get(snap.get("others_label", ""), {}).get("test_pct", 0)),
-    }
-
-
-def stats(cfg, now=None):
+def stats(cfg, now=None, errors=None):
+    """Sessions per day and tickets shipped, plus what your extras file's extra_stats adds (see load_extras)."""
     now = now or time.time()
     today = dt.date.fromtimestamp(now)
     days = [(today - dt.timedelta(days=13 - i)) for i in range(14)]
@@ -462,8 +438,9 @@ def stats(cfg, now=None):
                     weeks = (today - dt.date.fromisoformat(done)).days // 7
                     if 0 <= weeks < 8:
                         weekly[ctx][7 - weeks] += 1
-    return {"days": [d.isoformat() for d in days], "sessions": count, "shipped": shipped, "shipped_weekly": weekly,
-            "prs": pr_snapshot(cfg)}
+    out = {"days": [d.isoformat() for d in days], "sessions": count, "shipped": shipped, "shipped_weekly": weekly}
+    out.update(extra(cfg, "extra_stats", (cfg,), errors) or {})
+    return out
 
 
 # ---------- search ----------
@@ -579,7 +556,8 @@ def serve_frames(cfg, part, fid, every=None, count=None, out=None, stdin=None):
 # ---------- all of it ----------
 
 def kitchen(cfg, parts=("health", "memory", "stats"), now=None):
-    """The combined output: version, time and each part, with an error per part instead of a crash."""
+    """The combined output: version, time and each part, with an error per part instead of a crash.
+    An error in your extras file is in errors too, under extra_checks or extra_stats."""
     now = now or time.time()
     out = {"version": CONTRACT, "brig": __version__,
            "at": dt.datetime.fromtimestamp(now).astimezone().isoformat(timespec="seconds"), "errors": {}}
@@ -591,9 +569,9 @@ def kitchen(cfg, parts=("health", "memory", "stats"), now=None):
             if part == "memory":
                 out["memory"] = mem = memory(cfg, now)
             elif part == "health":
-                out["health"] = health(cfg, mem, now)
+                out["health"] = health(cfg, mem, now, out["errors"])
             else:
-                out["stats"] = stats(cfg, now)
+                out["stats"] = stats(cfg, now, out["errors"])
         except Exception as e:  # one broken part must not hide the others
             out[part] = None
             out["errors"][part] = f"{type(e).__name__}: {e}"
